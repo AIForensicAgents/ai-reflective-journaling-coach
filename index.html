@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AI Reflective Journaling Coach</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/luxon@3.4.4/build/global/luxon.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        sage: { 50: '#f6f7f4', 100: '#e8ebe3', 200: '#d1d7c7', 300: '#b3bda3', 400: '#95a37f', 500: '#7a8a65', 600: '#5f6d4e', 700: '#4a5540', 800: '#3d4636', 900: '#343b2f' },
+        warm: { 50: '#fdf8f0', 100: '#f9ecd8', 200: '#f2d5af', 300: '#e9b87e', 400: '#e09a52', 500: '#d8812f', 600: '#c66a24', 700: '#a5521f', 800: '#854221', 900: '#6c371e' },
+        dusk: { 50: '#f5f3f7', 100: '#ebe7ef', 200: '#d5cddf', 300: '#b8aac7', 400: '#9685ab', 500: '#7a6893', 600: '#65537b', 700: '#534465', 800: '#463a54', 900: '#3c3248' },
+      },
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        serif: ['Playfair Display', 'serif'],
+      }
+    }
+  }
+}
+</script>
+<style>
+* { -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Inter', sans-serif; }
+.journal-textarea { min-height: 200px; }
+.fade-in { animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+.pulse-soft { animation: pulse-soft 2s ease-in-out infinite; }
+.slide-up { animation: slideUp 0.5s ease-out; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+.glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d7c7; border-radius: 4px; }
+.mood-btn { transition: all 0.2s ease; }
+.mood-btn:hover, .mood-btn.selected { transform: scale(1.2); }
+.tab-active { border-bottom: 3px solid #5f6d4e; color: #5f6d4e; font-weight: 600; }
+.experiment-card { transition: all 0.3s ease; }
+.experiment-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+.loading-dots::after { content: ''; animation: dots 1.5s steps(4, end) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+</style>
+</head>
+<body class="bg-sage-50 min-h-screen">
+
+<div id="app" class="max-w-lg mx-auto min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="glass sticky top-0 z-50 px-4 py-3 border-b border-sage-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="font-serif text-xl font-bold text-sage-800">🌿 Reflective</h1>
+        <p class="text-xs text-sage-500 -mt-0.5">Your AI Journaling Coach</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="showExport()" class="p-2 rounded-xl hover:bg-sage-100 transition" title="Export">
+          <svg class="w-5 h-5 text-sage-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </button>
+        <button onclick="showSettings()" class="p-2 rounded-xl hover:bg-sage-100 transition" title="Settings">
+          <svg class="w-5 h-5 text-sage-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tab Navigation -->
+  <nav class="flex bg-white border-b border-sage-200 px-2">
+    <button onclick="switchTab('journal')" id="tab-journal" class="flex-1 py-3 text-sm text-center text-sage-500 transition tab-active">✍️ Journal</button>
+    <button onclick="switchTab('insights')" id="tab-insights" class="flex-1 py-3 text-sm text-center text-sage-500 transition">🔮 Insights</button>
+    <button onclick="switchTab('experiments')" id="tab-experiments" class="flex-1 py-3 text-sm text-center text-sage-500 transition">🧪 Experiments</button>
+    <button onclick="switchTab('history')" id="tab-history" class="flex-1 py-3 text-sm text-center text-sage-500 transition">📚 History</button>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 overflow-y-auto">
+    
+    <!-- Journal Tab -->
+    <div id="view-journal" class="p-4 space-y-4 fade-in">
+      <!-- Greeting -->
+      <div id="greeting-card" class="bg-gradient-to-br from-sage-100 to-dusk-50 rounded-2xl p-4 slide-up">
+        <p class="text-sage-700 font-medium" id="greeting-text"></p>
+        <p class="text-sage-500 text-sm mt-1" id="streak-text"></p>
+      </div>
+
+      <!-- Mood Selector -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <p class="text-sm font-medium text-sage-700 mb-3">How are you feeling right now?</p>
+        <div class="flex justify-between px-2">
+          <button onclick="selectMood(1, '😔')" class="mood-btn text-3xl p-2 rounded-xl" data-mood="1">😔</button>
+          <button onclick="selectMood(2, '😐')" class="mood-btn text-3xl p-2 rounded-xl" data-mood="2">😐</button>
+          <button onclick="selectMood(3, '🙂')" class="mood-btn text-3xl p-2 rounded-xl" data-mood="3">🙂</button>
+          <button onclick="selectMood(4, '😊')" class="mood-btn text-3xl p-2 rounded-xl" data-mood="4">😊</button>
+          <button onclick="selectMood(5, '🌟')" class="mood-btn text-3xl p-2 rounded-xl" data-mood="5">🌟</button>
+        </div>
+        <p id="mood-label" class="text-center text-xs text-sage-400 mt-2"></p>
+      </div>
+
+      <!-- Socratic Prompt -->
+      <div id="prompt-card" class="bg-dusk-50 rounded-2xl p-4 border border-dusk-100">
+        <div class="flex items-start gap-2">
+          <span class="text-lg">💭</span>
+          <div>
+            <p class="text-sm font-medium text-dusk-700">Today's Reflection Prompt</p>
+            <p class="text-sm text-dusk-600 mt-1" id="daily-prompt">What's one thing you've been avoiding thinking about this week?</p>
+          </div>
+        </div>
+        <button onclick="getNewPrompt()" class="mt-2 text-xs text-dusk-500 hover:text-dusk-700 underline">Try a different prompt →</button>
+      </div>
+
+      <!-- Journal Entry -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <textarea id="journal-entry" class="journal-textarea w-full resize-none border-0 outline-none text-sage-800 text-base leading-relaxed placeholder-sage-300" placeholder="Start writing your thoughts here... Let your mind wander freely. There's no wrong way to reflect. ✨"></textarea>
+        <div class="flex items-center justify-between mt-3 pt-3 border-t border-sage-100">
+          <span class="text-xs text-sage-400" id="word-count">0 words</span>
+          <button onclick="saveAndAnalyze()" id="save-btn" class="bg-sage-600 hover:bg-sage-700 text-white px-6 py-3 rounded-xl font-medium text-sm transition min-h-[44px] flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+            <span id="save-btn-text">Save & Reflect 🌿</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- AI Analysis Result -->
+      <div id="analysis-result" class="hidden bg-white rounded-2xl p-4 shadow-sm slide-up space-y-4">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🪞</span>
+          <h3 class="font-serif text-lg font-semibold text-sage-800">Your Reflection Mirror</h3>
+        </div>
+        <div id="analysis-summary" class="text-sm text-sage-700 leading-relaxed"></div>
+        <div id="analysis-themes" class="flex flex-wrap gap-2"></div>
+        <div id="analysis-questions" class="space-y-2"></div>
+        <div id="analysis-experiment" class="bg-warm-50 rounded-xl p-3 border border-warm-100"></div>
+      </div>
+    </div>
+
+    <!-- Insights Tab -->
+    <div id="view-insights" class="p-4 space-y-4 hidden fade-in">
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <h3 class="font-serif text-lg font-semibold text-sage-800 mb-3">📊 Mood Over Time</h3>
+        <div class="h-48">
+          <canvas id="mood-chart"></canvas>
+        </div>
+      </div>
+      
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <h3 class="font-serif text-lg font-semibold text-sage-800 mb-3">🏷️ Recurring Themes</h3>
+        <div id="theme-cloud" class="flex flex-wrap gap-2">
+          <p class="text-sm text-sage-400">Write a few entries to see your patterns emerge...</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <h3 class="font-serif text-lg font-semibold text-sage-800 mb-3">🧠 AI Pattern Analysis</h3>
+        <div id="pattern-analysis" class="text-sm text-sage-600 leading-relaxed">
+          <p class="text-sage-400">After 3+ entries, AI will detect deeper patterns in your reflections...</p>
+        </div>
+        <button onclick="runPatternAnalysis()" id="pattern-btn" class="mt-3 bg-dusk-600 hover:bg-dusk-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition min-h-[44px] disabled:opacity-50">Analyze My Patterns 🔮</button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <h3 class="font-serif text-lg font-semibold text-sage-800 mb-3">📈 Your Stats</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-sage-50 rounded-xl p-3 text-center">
+            <p class="text-2xl font-bold text-sage-700" id="stat-entries">0</p>
+            <p class="text-xs text-sage-500">Entries</p>
+          </div>
+          <div class="bg-sage-50 rounded-xl p-3 text-center">
+            <p class="text-2xl font-bold text-sage-700" id="stat-streak">0</p>
+            <p class="text-xs text-sage-500">Day Streak</p>
+          </div>
+          <div class="bg-sage-50 rounded-xl p-3 text-center">
+            <p class="text-2xl font-bold text-sage-700" id="stat-words">0</p>
+            <p class="text-xs text-sage-500">Total Words</p>
+          </div>
+          <div class="bg-sage-50 rounded-xl p-3 text-center">
+            <p class="text-2xl font-bold text-sage-700" id="stat-avg-mood">--</p>
+            <p class="text-xs text-sage-500">Avg Mood</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Experiments Tab -->
+    <div id="view-experiments" class="p-4 space-y-4 hidden fade-in">
+      <div class="bg-gradient-to-br from-warm-50 to-warm-100 rounded-2xl p-4 border border-warm-200">
+        <div class="flex items-start gap-2">
+          <span class="text-lg">🧪</span>
+          <div>
+            <h3 class="font-medium text-warm-800">Behavior Experiments</h3>
+            <p class="text-sm text-warm-600 mt-1">Small, personalized practices suggested by AI based on your reflections. Track their effect on your mood and goals.</p>
+          </div>
+        </div>
+      </div>
+      
+      <div id="active-experiments" class="space-y-3">
+        <p class="text-sm text-sage-400 text-center py-4">Your personalized experiments will appear here after journaling...</p>
+      </div>
+
+      <div id="completed-experiments" class="space-y-3"></div>
+    </div>
+
+    <!-- History Tab -->
+    <div id="view-history" class="p-4 space-y-3 hidden fade-in">
+      <div class="flex items-center gap-2 mb-2">
+        <input type="text" id="search-entries" placeholder="🔍 Search your entries..." class="flex-1 bg-white rounded-xl px-4 py-3 text-sm border border-sage-200 outline-none focus:border-sage-400 min-h-[44px]" oninput="filterEntries()">
+      </div>
+      <div id="entries-list" class="space-y-3">
+        <p class="text-sm text-sage-400 text-center py-8">Your journal entries will appear here. Start writing! ✍️</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modals -->
+<div id="modal-overlay" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center" onclick="closeModal(event)">
+  <div id="modal-content" class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6 slide-up" onclick="event.stopPropagation()">
+  </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay" class="fixed inset-0 bg-sage-50/90 z-[60] hidden flex items-center justify-center">
+  <div class="text-center">
+    <div class="text-4xl mb-3 pulse-soft">🌿</div>
+    <p class="text-sage-600 font-medium" id="loading-text">Reflecting deeply<span class="loading-dots"></span></p>
+  </div>
+</div>
+
+<script>
+(function() {
+  // Global AI tracking
+  window.aiTotalInputTokens = 0;
+  window.aiTotalOutputTokens = 0;
+  window.aiTotalTime = 0;
+  window.aiTimeByAlias = {};
+
+  const API_BASE = 'https://16504442930.work';
+  const STORAGE_KEY = 'reflective_journal_data';
+  const moodLabels = { 1: 'Struggling', 2: 'Neutral', 3: 'Okay', 4: 'Good', 5: 'Thriving' };
+  const moodEmojis = { 1: '😔', 2: '😐', 3: '🙂', 4: '😊', 5: '🌟' };
+
+  let currentMood = null;
+  let currentMoodEmoji = null;
+  let moodChart = null;
+
+  // Data structure
+  function getAppData() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+    return {
+      entries: [],
+      experiments: [],
+      userName: '',
+      onboarded: false,
+      lastEntryDate: null
+    };
+  }
+
+  function saveAppData(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  // AI Call with retry
+  async function callAI(alias, params, retries = 3) {
+    const startTime = Date.now();
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const res = await fetch(`${API_BASE}/run_prompt`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alias, params })
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          if (attempt === retries - 1) {
+            const friendlyErr = await formatError(errText);
+            throw new Error(friendlyErr);
+          }
+          continue;
+        }
+        const data = await res.json();
+        const elapsed = Date.now() - startTime;
+        window.aiTotalTime += elapsed;
+        if (!window.aiTimeByAlias[alias]) window.aiTimeByAlias[alias] = 0;
+        window.aiTimeByAlias[alias] += elapsed;
+        if (data.input_tokens) window.aiTotalInputTokens += data.input_tokens;
+        if (data.output_tokens) window.aiTotalOutputTokens += data.output_tokens;
+        return data;
+      } catch (e) {
+        if (attempt === retries - 1) throw e;
+      }
+    }
+  }
+
+  async function formatError(errResponse) {
+    try {
+      const res = await callAI('genericAI', {
+        prompt: `Reformat this API error into a friendly, empowering message for the user. Include what they can do to fix it. Also include the full original error. Original error: ${errResponse}. Return JSON with key "message" as a string.`
+      }, 1);
+      return res.message || errResponse;
+    } catch {
+      return `Something went wrong. Please try again in a moment. (Details: ${errResponse})`;
+    }
+  }
+
+  // Initialize
+  function init() {
+    const data = getAppData();
+    updateGreeting(data);
+    updateWordCount();
+    loadDailyPrompt(data);
+    
+    if (!data.onboarded) {
+      showOnboarding();
+    }
+
+    document.getElementById('journal-entry').addEventListener('input', updateWordCount);
+  }
+
+  function showOnboarding() {
+    const modal = document.getElementById('modal-content');
+    modal.innerHTML = `
+      <div class="text-center space-y-4">
+        <div class="text-5xl">🌿</div>
+        <h2 class="font-serif text-2xl font-bold text-sage-800">Welcome to Reflective</h2>
+        <p class="text-sage-600 text-sm leading-relaxed">Your private AI journaling coach. Write freely, gain insights, and discover patterns in your inner world.</p>
+        <div class="text-left space-y-3 bg-sage-50 rounded-xl p-4">
+          <p class="text-sm text-sage-700">✍️ <strong>Write</strong> — Journal with guided prompts</p>
+          <p class="text-sm text-sage-700">🪞 <strong>Reflect</strong> — AI summarizes & asks deeper questions</p>
+          <p class="text-sm text-sage-700">🔮 <strong>Discover</strong> — See emotional patterns over time</p>
+          <p class="text-sm text-sage-700">🧪 <strong>Experiment</strong> — Try small behavior changes</p>
+        </div>
+        <div>
+          <input type="text" id="onboard-name" placeholder="What should we call you?" class="w-full bg-sage-50 rounded-xl px-4 py-3 text-sm border border-sage-200 outline-none focus:border-sage-400 min-h-[44px]">
+        </div>
+        <button onclick="completeOnboarding()" class="w-full bg-sage-600 hover:bg-sage-700 text-white py-3 rounded-xl font-medium text-sm transition min-h-[44px]">Begin My Journey 🌱</button>
+        <p class="text-xs text-sage-400">All data stays on your device. Private by design. 🔒</p>
+      </div>
+    `;
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  }
+
+  window.completeOnboarding = function() {
+    const name = document.getElementById('onboard-name')?.value?.trim() || '';
+    const data = getAppData();
+    data.onboarded = true;
+    data.userName = name;
+    saveAppData(data);
+    closeModalForce();
+    updateGreeting(data);
+  };
+
+  function updateGreeting(data) {
+    const hour = new Date().getHours();
+    let timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    const name = data.userName ? `, ${data.userName}` : '';
+    document.getElementById('greeting-text').textContent = `${timeGreeting}${name} 🌿`;
+    
+    const streak = calculateStreak(data);
+    const streakEl = document.getElementById('streak-text');
+    if (streak > 0) {
+      streakEl.textContent = `🔥 ${streak} day streak! Keep the momentum going.`;
+    } else if (data.entries.length > 0) {
+      streakEl.textContent = `Welcome back! Ready for today's reflection?`;
+    } else {
+      streakEl.textContent = `Start your first entry and begin discovering yourself.`;
+    }
+  }
+
+  function calculateStreak(data) {
+    if (!data.entries.length) return 0;
+    const today = luxon.DateTime.now().startOf('day');
+    const dates = [...new Set(data.entries.map(e => luxon.DateTime.fromISO(e.date).startOf('day').toISO()))].sort().reverse();
+    let streak = 0;
+    for (let i = 0; i < dates.length; i++) {
+      const d = luxon.DateTime.fromISO(dates[i]);
+      const expected = today.minus({ days: i });
+      if (d.equals(expected)) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function updateWordCount() {
+    const text = document.getElementById('journal-entry').value.trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    document.getElementById('word-count').textContent = `${words} word${words !== 1 ? 's' : ''}`;
+  }
+
+  async function loadDailyPrompt(data) {
+    const prompts = [
+      "What's one thing you've been avoiding thinking about this week?",
+      "If your future self could give you one piece of advice today, what would it be?",
+      "What pattern in your life would you most like to change, and what keeps it in place?",
+      "When did you last feel truly aligned with your values? What was happening?",
+      "What boundary do you need to set but haven't yet? What holds you back?",
+      "What would you do differently if you weren't afraid of judgment?",
+      "Who in your life helps you grow, and how do they do it?",
+      "What's the story you keep telling yourself that might not be entirely true?",
+      "What small win from this week deserves more acknowledgment?",
+      "If you could redesign one aspect of your daily routine, what would it be and why?"
+    ];
+    const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+    document.getElementById('daily-prompt').textContent = prompts[dayOfYear % prompts.length];
+  }
+
+  window.getNewPrompt = async function() {
+    const data = getAppData();
+    const recentEntries = data.entries.slice(-3).map(e => e.text.substring(0, 200));
+    showLoading('Crafting a personal prompt...');
+    try {
+      const result = await callAI('genericAI', {
+        prompt: `You are a Socratic journaling coach for mid-career professionals seeking deeper self-understanding. Based on these recent journal themes (or if empty, generate a universal deep prompt): "${recentEntries.join(' | ')}". Generate ONE powerful, thought-provoking reflective prompt that goes deeper than surface-level. It should encourage the person to examine assumptions, patterns, or blind spots. Return JSON with exactly this structure: {"prompt": "<string, the reflection prompt, 1-2 sentences>"}`
+      });
+      document.getElementById('daily-prompt').textContent = result.prompt || 'What truth about yourself are you ready to face today?';
+    } catch (e) {
+      console.error(e);
+    } finally {
+      hideLoading();
+    }
+  };
+
+  window.selectMood = function(value, emoji) {
+    currentMood = value;
+    currentMoodEmoji = emoji;
+    document.querySelectorAll('.mood-btn').forEach(btn => {
+      btn.classList.remove('selected', 'bg-sage-100');
+    });
+    const selected = document.querySelector(`[data-mood="${value}"]`);
+    selected.classList.add('selected', 'bg-sage-100');
+    document.getElementById('mood-label').textContent = moodLabels[value];
+  };
+
+  window.saveAndAnalyze = async function() {
+    const text = document.getElementById('journal-entry').value.trim();
+    if (!text) {
+      shakeElement('journal-entry');
+      return;
+    }
+    if (text.split(/\s+/).length < 5) {
+      showToast('Write a bit more for meaningful reflection (at least 5 words) ✍️');
+      return;
+    }
+
+    const btn = document.getElementById('save-btn');
+    btn.disabled = true;
+    showLoading('Analyzing your reflection...');
+
+    try {
+      const data = getAppData();
+      const recentEntries = data.entries.slice(-5).map(e => `[${e.date}] mood:${e.mood} themes:${(e.themes||[]).join(',')} snippet:${e.text.substring(0,150)}`).join('\n');
+
+      const result = await callAI('genericAI', {
+        prompt: `You are an expert reflective journaling coach for mid-career professionals seeking meaning and self-understanding. Analyze this journal entry deeply and provide insightful, compassionate feedback.
+
+JOURNAL ENTRY: "${text}"
+MOOD: ${currentMood ? moodLabels[currentMood] : 'not specified'}
+RECENT CONTEXT: ${recentEntries || 'first entry'}
+
+Return JSON with EXACTLY this structure:
+{
+  "summary": "<string, 2-3 sentence empathetic summary that mirrors back what the person expressed, highlighting deeper emotional undercurrents>",
+  "themes": ["<string>", "<string>", "<string>"], // exactly 3 theme tags, each 1-3 words
+  "emotions": ["<string>", "<string>"], // 2 primary emotions detected
+  "socratic_questions": ["<string>", "<string>", "<string>"], // 3 deep follow-up questions that push toward insight
+  "experiment": {
+    "title": "<string, short name for a small behavior experiment>",
+    "description": "<string, 1-2 sentences describing what to try>",
+    "duration": "<string, e.g. '3 days' or '1 week'>",
+    "why": "<string, 1 sentence connecting this experiment to what was journaled>"
+  },
+  "narrative_snippet": "<string, a polished 1-2 sentence 'legacy-ready' distillation of the core insight from this entry>"
+}`
+      });
+
+      // Save entry
+      const entry = {
+        id: Date.now().toString(),
+        date: new Date().toISOString(),
+        text,
+        mood: currentMood,
+        moodEmoji: currentMoodEmoji,
+        themes: result.themes || [],
+        emotions: result.emotions || [],
+        summary: result.summary || '',
+        questions: result.socratic_questions || [],
+        narrativeSnippet: result.narrative_snippet || '',
+        wordCount: text.split(/\s+/).length
+      };
+      data.entries.push(entry);
+      data.lastEntryDate = entry.date;
+
+      // Save experiment if suggested
+      if (result.experiment) {
+        const exp = {
+          id: Date.now().toString() + '_exp',
+          entryId: entry.id,
+          ...result.experiment,
+          status: 'active',
+          createdDate: new Date().toISOString(),
+          checkIns: []
+        };
+        data.experiments.push(exp);
+      }
+
+      saveAppData(data);
+
+      // Display analysis
+      displayAnalysis(result, entry);
+
+      // Clear form
+      document.getElementById('journal-entry').value = '';
+      currentMood = null;
+      currentMoodEmoji = null;
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected', 'bg-sage-100'));
+      document.getElementById('mood-label').textContent = '';
+      updateWordCount();
+      updateGreeting(data);
+      showToast('Entry saved! 🌿 Scroll down for your reflection.');
+
+    } catch (e) {
+      showToast('Something went wrong. Please try again. 💛');
+      console.error(e);
+    } finally {
+      btn.disabled = false;
+      hideLoading();
+    }
+  };
+
+  function displayAnalysis(result, entry) {
+    const container = document.getElementById('analysis-result');
+    container.classList.remove('hidden');
+
+    document.getElementById('analysis-summary').innerHTML = `<p>${result.summary}</p>`;
+
+    const themesHtml = (result.themes || []).map(t => 
+      `<span class="bg-sage-100 text-sage-700 text-xs px-3 py-1 rounded-full font-medium">#${t}</span>`
+    ).join('');
+    const emotionsHtml = (result.emotions || []).map(e =>
+      `<span class="bg-dusk-100 text-dusk-700 text-xs px-3 py-1 rounded-full font-medium">💜 ${e}</span>`
+    ).join('');
+    document.getElementById('analysis-themes').innerHTML = themesHtml + emotionsHtml;
+
+    const questionsHtml = (result.socratic_questions || []).map(q =>
+      `<div class="bg-sage-50 rounded-xl p-3 text-sm text-sage-700 flex items-start gap-2">
+        <span class="text-sage-400 mt-0.5">❓</span>
+        <span>${q}</span>
+      </div>`
+    ).join('');
+    document.getElementById('analysis-questions').innerHTML = questionsHtml;
+
+    if (result.experiment) {
+      document.getElementById('analysis-experiment').innerHTML = `
+        <div class="flex items-start gap-2">
+          <span class="text-lg">🧪</span>
+          <div>
+            <p class="font-medium text-warm-800 text-sm">${result.experiment.title}</p>
+            <p class="text-sm text-warm-600 mt-1">${result.experiment.description}</p>
+            <p class="text-xs text-warm-500 mt-1">⏱️ ${result.experiment.duration} · ${result.experiment.why}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // Tab switching
+  window.switchTab = function(tab) {
+    ['journal', 'insights', 'experiments', 'history'].forEach(t => {
+      document.getElementById(`view-${t}`).classList.add('hidden');
+      document.getElementById(`tab-${t}`).classList.remove('tab-active');
+    });
+    document.getElementById(`view-${tab}`).classList.remove('hidden');
+    document.getElementById(`tab-${tab}`).classList.add('tab-active');
+
+    if (tab === 'insights') renderInsights();
+    if (tab === 'experiments') renderExperiments();
+    if (tab === 'history') renderHistory();
+  };
+
+  function renderInsights() {
+    const data = getAppData();
+    
+    // Stats
+    document.getElementById('stat-entries').textContent = data.entries.length;
+    document.getElementById('stat-streak').textContent = calculateStreak(data);
+    document.getElementById('stat-words').textContent = data.entries.reduce((sum, e) => sum + (e.wordCount || 0), 0);
+    
+    const moodEntries = data.entries.filter(e => e.mood);
+    if (moodEntries.length) {
+      const avg = (moodEntries.reduce((sum, e) => sum + e.mood, 0) / moodEntries.length).toFixed(1);
+      document.getElementById('stat-avg-mood').textContent = avg;
+    }
+
+    // Mood chart
+    if (moodChart) moodChart.destroy();
+    const last14 = data.entries.filter(e => e.mood).slice(-14);
+    if (last14.length >= 2) {
+      const ctx = document.getElementById('mood-chart').getContext('2d');
+      moodChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: last14.map(e => luxon.DateTime.fromISO(e.date).toFormat('MMM d')),
+          datasets: [{
+            label: 'Mood',
+            data: last14.map(e => e.mood),
+            borderColor: '#5f6d4e',
+            backgroundColor: 'rgba(95, 109, 78, 0.1)',
+            tension: 0.4,
+            fill: true,
+            pointBackgroundColor: '#5f6d4e',
+            pointRadius: 5,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 6, ticks: { callback: v => moodEmojis[v] || '', stepSize: 1 } },
+            x: { ticks: { maxRotation: 45 } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    // Theme cloud
+    const allThemes = data.entries.flatMap(e => e.themes || []);
+    const themeCounts = {};
+    allThemes.forEach(t => { themeCounts[t] = (themeCounts[t] || 0) + 1; });
+    const sorted = Object.entries(themeCounts).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    
+    if (sorted.length) {
+      const maxCount = sorted[0][1];
+      document.getElementById('theme-cloud').innerHTML = sorted.map(([theme, count]) => {
+        const size = Math.max(12, Math.min(20, 12 + (count / maxCount) * 8));
+        const opacity = Math.max(0.5, count / maxCount);
+        return `<span class="bg-sage-100 text-sage-700 px-3 py-1 rounded-full font-medium" style="font-size:${size}px;opacity:${opacity}">#${theme} <span class="text-sage-400">${count}</span></span>`;
+      }).join('');
+    }
+  }
+
+  window.runPatternAnalysis = async function() {
+    const data = getAppData();
+    if (data.entries.length < 3) {
+      showToast('Write at least 3 entries for pattern analysis 📝');
+      return;
+    }
+
+    const btn = document.getElementById('pattern-btn');
+    btn.disabled = true;
+    showLoading('Discovering your patterns...');
+
+    try {
+      const entrySummaries = data.entries.slice(-15).map(e => ({
+        date: luxon.DateTime.fromISO(e.date).toFormat('MMM d'),
+        mood: e.mood,
+        themes: e.themes,
+        emotions: e.emotions,
+        snippet: e.text.substring(0, 200)
+      }));
+
+      const result = await callAI('genericAI', {
+        prompt: `You are an expert pattern analyst and reflective coaching specialist for mid-career professionals. Analyze these journal entries for deep patterns, recurring themes, emotional trajectories, and blind spots.
+
+ENTRIES: ${JSON.stringify(entrySummaries)}
+
+Provide a thoughtful, compassionate analysis. Return JSON with EXACTLY this structure:
+{
+  "overall_narrative": "<string, 3-4 sentences describing the overarching story arc you see in these entries>",
+  "patterns": ["<string>", "<string>", "<string>"], // 3 key patterns observed
+  "emotional_trajectory": "<string, 1-2 sentences about how emotions have shifted>",
+  "blind_spots": "<string, 1-2 sentences gently pointing out what might be unexamined>",
+  "growth_areas": ["<string>", "<string>"], // 2 areas of growth observed
+  "therapist_summary": "<string, 2-3 sentences that could be shared with a therapist as a starting point>"
+}`
+      });
+
+      let html = `
+        <div class="space-y-4 fade-in">
+          <div>
+            <h4 class="font-medium text-sage-700 text-sm mb-1">📖 Your Story Arc</h4>
+            <p class="text-sm text-sage-600">${result.overall_narrative}</p>
+          </div>
+          <div>
+            <h4 class="font-medium text-sage-700 text-sm mb-2">🔄 Recurring Patterns</h4>
+            ${(result.patterns || []).map(p => `<p class="text-sm text-sage-600 mb-1">• ${p}</p>`).join('')}
+          </div>
+          <div>
+            <h4 class="font-medium text-sage-700 text-sm mb-1">📈 Emotional Trajectory</h4>
+            <p class="text-sm text-sage-600">${result.emotional_trajectory}</p>
+          </div>
+          <div class="bg-dusk-50 rounded-xl p-3">
+            <h4 class="font-medium text-dusk-700 text-sm mb-1">👁️ Possible Blind Spots</h4>
+            <p class="text-sm text-dusk-600">${result.blind_spots}</p>
+          </div>
+          <div>
+            <h4 class="font-medium text-sage-700 text-sm mb-2">🌱 Growth Areas</h4>
+            ${(result.growth_areas || []).map(g => `<p class="text-sm text-sage-600 mb-1">✨ ${g}</p>`).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('pattern-analysis').innerHTML = html;
+
+    } catch (e) {
+      showToast('Analysis failed. Please try again. 💛');
+      console.error(e);
+    } finally {
+      btn.disabled = false;
+      hideLoading();
+    }
+  };
+
+  function renderExperiments() {
+    const data = getAppData();
+    const active = data.experiments.filter(e => e.status === 'active');
+    const completed = data.experiments.filter(e => e.status === 'completed');
+
+    if (active.length) {
+      document.getElementById('active-experiments').innerHTML = active.map(exp => `
+        <div class="experiment-card bg-white rounded-2xl p-4 shadow-sm border-l-4 border-warm-400">
+          <div class="flex justify-between items-start">
+            <div class="flex-1">
+              <h4 class="font-medium text-sage-800 text-sm">🧪 ${exp.title}</h4>
+              <p class="text-sm text-sage-600 mt-1">${exp.description}</p>
+              <p class="text-xs text-sage-400 mt-2">⏱️ ${exp.duration} · Started ${luxon.DateTime.fromISO(exp.createdDate).toRelative()}</p>
+            </div>
+          </div>
+          <div class="flex gap-2 mt-3">
+            <button onclick="checkInExperiment('${exp.id}')" class="flex-1 bg-sage-100 hover:bg-sage-200 text-sage-700 py-2.5 rounded-xl text-xs font-medium transition min-h-[44px]">Check In 📝</button>
+            <button onclick="completeExperiment('${exp.id}')" class="bg-warm-100 hover:bg-warm-200 text-warm-700 px-4 py-2.5 rounded-xl text-xs font-medium transition min-h-[44px]">Complete ✅</button>
+          </div>
+          ${exp.checkIns?.length ? `<div class="mt-2 space-y-1">${exp.checkIns.map(c => `<p class="text-xs text-sage-500 bg-sage-50 rounded-lg p-2">${luxon.DateTime.fromISO(c.date).toFormat('MMM d')}: ${c.note}</p>`).join('')}</div>` : ''}
+        </div>
+      `).join('');
+    } else {
+      document.getElementById('active-experiments').innerHTML = '<p class="text-sm text-sage-400 text-center py-4">No active experiments. Journal an entry to get personalized suggestions! 🧪</p>';
+    }
+
+    if (completed.length) {
+      document.getElementById('completed-experiments').innerHTML = `
+        <h3 class="font-medium text-sage-600 text-sm mt-4">Completed Experiments</h3>
+        ${completed.map(exp => `
+          <div class="bg-sage-50 rounded-2xl p-4 opacity-80">
+            <h4 class="font-medium text-sage-700 text-sm">✅ ${exp.title}</h4>
+            <p class="text-xs text-sage-500 mt-1">${exp.description}</p>
+            ${exp.reflection ? `<p class="text-xs text-sage-600 mt-2 italic">"${exp.reflection}"</p>` : ''}
+          </div>
+        `).join('')}
+      `;
+    }
+  }
+
+  window.checkInExperiment = function(expId) {
+    const modal = document.getElementById('modal-content');
+    modal.innerHTML = `
+      <div class="space-y-4">
+        <h3 class="font-serif text-lg font-semibold text-sage-800">📝 Experiment Check-In</h3>
+        <p class="text-sm text-sage-600">How's the experiment going? What have you noticed?</p>
+        <textarea id="checkin-note" class="w-full bg-sage-50 rounded-xl px-4 py-3 text-sm border border-sage-200 outline-none focus:border-sage-400 min-h-[100px] resize-none" placeholder="Share your observations..."></textarea>
+        <div>
+          <p class="text-sm text-sage-600 mb-2">Effect on mood?</p>
+          <div class="flex gap-2">
+            <button onclick="submitCheckIn('${expId}', 'positive')" class="flex-1 bg-green-100 hover:bg-green-200 text-green-700 py-3 rounded-xl text-sm font-medium min-h-[44px]">😊 Positive</button>
+            <button onclick="submitCheckIn('${expId}', 'neutral')" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl text-sm font-medium min-h-[44px]">😐 Neutral</button>
+            <button onclick="submitCheckIn('${expId}', 'negative')" class="flex-1 bg-red-50 hover:bg-red-100 text-red-600 py-3 rounded-xl text-sm font-medium min-h-[44px]">😔 Tough</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  };
+
+  window.submitCheckIn = function(expId, effect) {
+    const note = document.getElementById('checkin-note')?.value?.trim() || 'No notes';
+    const data = getAppData();
+    const exp = data.experiments.find(e => e.id === expId);
+    if (exp) {
+      if (!exp.checkIns) exp.checkIns = [];
+      exp.checkIns.push({ date: new Date().toISOString(), note, effect });
+      saveAppData(data);
+    }
+    closeModalForce();
+    renderExperiments();
+    showToast('Check-in saved! Keep observing 🔍');
+  };
+
+  window.completeExperiment = function(expId) {
+    const modal = document.getElementById('modal-content');
+    modal.innerHTML = `
+      <div class="space-y-4">
+        <h3 class="font-serif text-lg font-semibold text-sage-800">✅ Complete Experiment</h3>
+        <p class="text-sm text-sage-600">What did you learn from this experiment?</p>
+        <textarea id="exp-reflection" class="w-full bg-sage-50 rounded-xl px-4 py-3 text-sm border border-sage-200 outline-none focus:border-sage-400 min-h-[100px] resize-none" placeholder="Reflect on what you discovered..."></textarea>
+        <button onclick="submitCompletion('${expId}')" class="w-full bg-sage-600 hover:bg-sage-700 text-white py-3 rounded-xl font-medium text-sm transition min-h-[44px]">Mark Complete 🎉</button>
+      </div>
+    `;
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  };
+
+  window.submitCompletion = function(expId) {
+    const reflection = document.getElementById('exp-reflection')?.value?.trim() || '';
+    const data = getAppData();
+    const exp = data.experiments.find(e => e.id === expId);
+    if (exp) {
+      exp.status = 'completed';
+      exp.completedDate = new Date().toISOString();
+      exp.reflection = reflection;
+      saveAppData(data);
+    }
+    closeModalForce();
+    renderExperiments();
+    showToast('Experiment completed! Great self-study 🌟');
+  };
+
+  function renderHistory() {
+    const data = getAppData();
+    const search = document.getElementById('search-entries')?.value?.toLowerCase() || '';
+    renderEntryList(data.entries, search);
+  }
+
+  function renderEntryList(entries, search = '') {
+    let filtered = entries;
+    if (search) {
+      filtered = entries.filter(e => 
+        e.text.toLowerCase().includes(search) || 
+        (e.themes || []).some(t => t.toLowerCase().includes(search)) ||
+        (e.summary || '').toLowerCase().includes(search)
+      );
+    }
+
+    const sorted = [...filtered].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    if (!sorted.length) {
+      document.getElementById('entries-list').innerHTML = `<p class="text-sm text-sage-400 text-center py-8">${search ? 'No entries match your search.' : 'Your journal entries will appear here. Start writing! ✍️'}</p>`;
+      return;
+    }
+
+    document.getElementById('entries-list').innerHTML = sorted.map(entry => `
+      <div class="bg-white rounded-2xl p-4 shadow-sm cursor-pointer hover:shadow-md transition" onclick="viewEntry('${entry.id}')">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs text-sage-400">${luxon.DateTime.fromISO(entry.date).toFormat('EEEE, MMM d, yyyy · h:mm a')}</span>
+          <span class="text-lg">${entry.moodEmoji || '📝'}</span>
+        </div>
+        <p class="text-sm text-sage-700 line-clamp-2">${entry.text.substring(0, 150)}${entry.text.length > 150 ? '...' : ''}</p>
+        <div class="flex flex-wrap gap-1 mt-2">
+          ${(entry.themes || []).map(t => `<span class="bg-sage-100 text-sage-600 text-xs px-2 py-0.5 rounded-full">#${t}</span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.filterEntries = function() {
+    renderHistory();
+  };
+
+  window.viewEntry = function(entryId) {
+    const data = getAppData();
+    const entry = data.entries.find(e => e.id === entryId);
+    if (!entry) return;
+
+    const modal = document.getElementById('modal-content');
+    modal.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs text-sage-400">${luxon.DateTime.fromISO(entry.date).toFormat('EEEE, MMM d, yyyy')}</p>
+            <p class="text-xs text-sage-400">${luxon.DateTime.fromISO(entry.date).toFormat('h:mm a')}</p>
+          </div>
+          <span class="text-2xl">${entry.moodEmoji || '📝'} ${entry.mood ? moodLabels[entry.mood] : ''}</span>
+        </div>
+        <div class="bg-sage-50 rounded-xl p-4">
+          <p class="text-sm text-sage-800 leading-relaxed whitespace-pre-wrap">${entry.text}</p>
+        </div>
+        ${entry.summary ? `
+          <div class="bg-dusk-50 rounded-xl p-4">
+            <p class="text-xs font-medium text-dusk-700 mb-1">🪞 Reflection Mirror</p>
+            <p class="text-sm text-dusk-600">${entry.summary}</p>
+          </div>
+        ` : ''}
+        <div class="flex flex-wrap gap-1">
+          ${(entry.themes || []).map(t => `<span class="bg-sage-100 text-sage-600 text-xs px-2 py-1 rounded-full">#${t}</span>`).join('')}
+          ${(entry.emotions || []).map(e => `<span class="bg-dusk-100 text-dusk-600 text-xs px-2 py-1 rounded-full">💜 ${e}</span>`).join('')}
+        </div>
+        ${entry.narrativeSnippet ? `
+          <div class="bg-warm-50 rounded-xl p-4 border border-warm-100">
+            <p class="text-xs font-medium text-warm-700 mb-1">✨ Legacy Snippet</p>
+            <p class="text-sm text-warm-600 italic">"${entry.narrativeSnippet}"</p>
+          </div>
+        ` : ''}
+        ${entry.questions?.length ? `
+          <div>
+            <p class="text-xs font-medium text-sage-700 mb-2">❓ Follow-up Questions</p>
+            ${entry.questions.map(q => `<p class="text-sm text-sage-600 mb-1">• ${q}</p>`).join('')}
+          </div>
+        ` : ''}
+        <div class="flex gap-2 pt-2">
+          <button onclick="deleteEntry('${entry.id}')" class="flex-1 bg-red-50 hover:bg-red-100 text-red-600 py-2.5 rounded-xl text-sm font-medium transition min-h-[44px]">Delete 🗑️</button>
+          <button onclick="closeModalForce()" class="flex-1 bg-sage-100 hover:bg-sage-200 text-sage-700 py-2.5 rounded-xl text-sm font-medium transition min-h-[44px]">Close</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  };
+
+  window.deleteEntry = function(entryId) {
+    if (!confirm('Delete this entry? This cannot be undone.')) return;
+    const data = getAppData();
+    data.entries = data.entries.filter(e => e.id !== entryId);
+    data.experiments = data.experiments.filter(e => e.entryId !== entryId);
+    saveAppData(data);
+    closeModalForce();
+    renderHistory();
+    showToast('Entry deleted 🗑️');
+  };
+
+  window.showExport = function() {
+    const data = getAppData();
+    const modal = document.getElementById('modal-content');
+    modal.innerHTML = `
+      <div class="space-y-4">
+        <h3 class="font-serif text-lg font-semibold text-sage-800">📤 Export Your Data</h3>
+        <p class="text-sm text-sage-600">Choose what to export. All data stays private — you control it.</p>
+        
+        <button onclick="exportNarrativeSnippets()" class="w-full bg-warm-50 hover:bg-warm-100 border border-warm-200 text-warm-700 py-3 rounded-xl text-sm font-medium transition min-h-[44px] text-left px-4">
+          ✨ Legacy Narrative Snippets<br><span class="text-xs text-warm-500">Curated insights from your entries</span>
+        </button>
+        
+        <button onclick="exportTherapistReport()" class="w-full bg-dusk-50 hover:bg-dusk-100 border border-dusk-200 text-dusk-700 py-3 rounded-xl text-sm font-medium transition min-h-[44px] text-left px-4">
+          🧠 Therapist/Coach Report<br><span class="text-xs text-dusk-500">Anonymized mood trends & themes</span>
+        </button>
+        
+        <button onclick="exportAllData()" class="w-full bg-sage-50 hover:bg-sage-100 border border-sage-200 text-sage-700 py-3 rounded-xl text-sm font-medium transition min-h-[44px] text-left px-4">
+          💾 Full Journal Backup<br><span class="text-xs text-sage-500">Complete JSON export of all data</span>
+        </button>
+
+        <button onclick="closeModalForce()" class="w-full bg-sage-100 hover:bg-sage-200 text-sage-700 py-2.5 rounded-xl text-sm font-medium transition min-h-[44px]">Cancel</button>
+      </div>
+    `;
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  };
+
+  window.exportNarrativeSnippets = function() {
+    const data = getAppData();
+    const snippets = data.entries.filter(e => e.narrativeSnippet).map(e => ({
+      date: luxon.DateTime.fromISO(e.date).toFormat('MMM d, yyyy'),
+      snippet: e.narrativeSnippet
+    }));
+    if (!snippets.length) {
+      showToast('No narrative snippets yet. Keep journaling! ✍️');
+      return;
+    }
+    let text = "✨ MY REFLECTIVE JOURNEY — Legacy Snippets ✨\n\n";
+    snippets.forEach(s => {
+      text += `${s.date}\n"${s.snippet}"\n\n`;
+    });
+    downloadText(text, 'reflective-narrative-snippets.txt');
+    showToast('Narrative snippets exported! ✨');
+  };
+
+  window.exportTherapistReport = async function() {
+    const data = getAppData();
+    if (data.entries.length < 3) {
+      showToast('Need at least 3 entries for a report 📝');
+      return;
+    }
+
+    showLoading('Generating anonymized report...');
+    try {
+      const entrySummaries = data.entries.map(e => ({
+        date: luxon.DateTime.fromISO(e.date).toFormat('MMM d'),
+        mood: e.mood,
+        themes: e.themes,
+        emotions: e.emotions
+      }));
+
+      const result = await callAI('genericAI', {
+        prompt: `You are a clinical report generator. Create an anonymized, professional trend report from these journal data points suitable for sharing with a therapist or coach. Do NOT include any actual journal content, only patterns and trends.
+
+DATA: ${JSON.stringify(entrySummaries)}
+
+Return JSON with EXACTLY this structure:
+{
+  "report": "<string, a 200-300 word professional narrative report covering mood trends, recurring emotional themes, notable patterns, areas of concern, and suggested discussion topics for therapy. Use professional but accessible language.>"
+}`
+      });
+
+      let reportText = "🧠 REFLECTIVE — Anonymized Trend Report for Therapist/Coach\n";
+      reportText += `Generated: ${luxon.DateTime.now().toFormat('MMMM d, yyyy')}\n`;
+      reportText += `Period: ${data.entries.length} entries\n\n`;
+      reportText += result.report || 'Report generation failed.';
+
+      downloadText(reportText, 'reflective-therapist-report.txt');
+      showToast('Report exported! Share it with your therapist 🧠');
+    } catch (e) {
+      showToast('Report generation failed. Try again. 💛');
+    } finally {
+      hideLoading();
+    }
+  };
+
+  window.exportAllData = function() {
+    const data = getAppData();
+    downloadText(JSON.stringify(data, null, 2), 'reflective-full-backup.json');
+    showToast('Full backup exported! 💾');
+  };
+
+  function downloadText(content, filename) {
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  window.showSettings = function() {
+    const data = getAppData();
+    const modal = document.getElementById('modal-content');
+    modal.innerHTML = `
+      <div class="space-y-4">
+        <h3 class="font-serif text-lg font-semibold text-sage-800">⚙️ Settings</h3>
+        
+        <div>
+          <label class="text-sm font-medium text-sage-700">Your Name</label>
+          <input type="text" id="settings-name" value="${data.userName || ''}" class="w-full bg-sage-50 rounded-xl px-4 py-3 text-sm border border-sage-200 outline-none focus:border-sage-400 min-h-[44px] mt-1" placeholder="Your name">
+        </div>
+
+        <div class="bg-sage-50 rounded-xl p-4">
+          <p class="text-sm font-medium text-sage-700 mb-1">🔒 Privacy</p>
+          <p class="text-xs text-sage-500">All journal data is stored locally on your device. Nothing is sent to servers except when you explicitly use AI analysis features, which process your text to generate insights but don't permanently store it.</p>
+        </div>
+
+        <div class="bg-sage-50 rounded-xl p-4">
+          <p class="text-sm font-medium text-sage-700">📊 Stats</p>
+          <p class="text-xs text-sage-500 mt-1">${data.entries.length} entries · ${data.experiments.length} experiments</p>
+          <p class="text-xs text-sage-500">AI calls: ${window.aiTotalInputTokens + window.aiTotalOutputTokens} tokens · ${(window.aiTotalTime / 1000).toFixed(1)}s total</p>
+        </div>
+        
+        <button onclick="saveSettings()" class="w-full bg-sage-600 hover:bg-sage-700 text-white py-3 rounded-xl font-medium text-sm transition min-h-[44px]">Save Settings</button>
+        
+        <button onclick="clearAllData()" class="w-full bg-red-50 hover:bg-red-100 text-red-600 py-2.5 rounded-xl text-sm font-medium transition min-h-[44px]">Clear All Data ⚠️</button>
+        
+        <button onclick="closeModalForce()" class="w-full bg-sage-100 hover:bg-sage-200 text-sage-700 py-2.5 rounded-xl text-sm font-medium transition min-h-[44px]">Close</button>
+      </div>
+    `;
+    document.getElementById('modal-overlay').classList.remove('hidden');
+  };
+
+  window.saveSettings = function() {
+    const data = getAppData();
+    data.userName = document.getElementById('settings-name')?.value?.trim() || '';
+    saveAppData(data);
+    closeModalForce();
+    updateGreeting(data);
+    showToast('Settings saved! 💚');
+  };
+
+  window.clearAllData = function() {
+    if (!confirm('This will permanently delete ALL your journal entries, experiments, and settings. Are you sure?')) return;
+    if (!confirm('Really truly sure? This cannot be undone.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    closeModalForce();
+    location.reload();
+  };
+
+  // UI Helpers
+  function showLoading(text) {
+    document.getElementById('loading-text').innerHTML = text + '<span class="loading-dots"></span>';
+    document.getElementById('loading-overlay').classList.remove('hidden');
+  }
+
+  function hideLoading() {
+    document.getElementById('loading-overlay').classList.add('hidden');
+  }
+
+  function showToast(message) {
+    const toast = document.createElement('div');
+    toast.className = 'fixed bottom-20 left-1/2 -translate-x-1/2 bg-sage-800 text-white px-4 py-3 rounded-xl text-sm shadow-lg z-[70] fade-in max-w-[90%] text-center';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.transition = 'opacity 0.5s';
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 500);
+    }, 2500);
+  }
+
+  function shakeElement(id) {
+    const el = document.getElementById(id);
+    el.style.animation = 'none';
+    el.offsetHeight;
+    el.style.animation = 'shake 0.5s ease';
+    setTimeout(() => el.style.animation = '', 500);
+  }
+
+  window.closeModal = function(event) {
+    if (event.target === document.getElementById('modal-overlay')) {
+      closeModalForce();
+    }
+  };
+
+  window.closeModalForce = function() {
+    document.getElementById('modal-overlay').classList.add('hidden');
+  };
+
+  // Add shake animation
+  const style = document.createElement('style');
+  style.textContent = `@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }`;
+  document.head.appendChild(style);
+
+  // Init on load
+  init();
+})();
+</script>
+</body>
+</html>
